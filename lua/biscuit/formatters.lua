@@ -70,19 +70,25 @@ function M.format_buffers(opts)
         tabSize = vim.bo[bufnr].shiftwidth,
         insertSpaces = vim.bo[bufnr].expandtab,
       },
-    }, function(err, result)
+    }, function(err, result, ctx)
       if err then
         failed = failed + 1
         vim.notify(string.format('[biscuit] %s: %s', fname, err.message or 'format failed'), vim.log.levels.WARN)
       elseif result then
-        vim.lsp.util.apply_text_edits(result, bufnr, 'utf-8')
-        formatted = formatted + 1
+        local client = vim.lsp.get_client_by_id(ctx.client_id)
+        if client then
+          vim.lsp.util.apply_text_edits(result, bufnr, client.offset_encoding)
+          formatted = formatted + 1
 
-        -- Auto-save if configured
-        if cfg.auto_save and vim.bo[bufnr].modified then
-          vim.api.nvim_buf_call(bufnr, function()
-            vim.cmd('silent! write')
-          end)
+          -- Auto-save if configured
+          if cfg.auto_save and vim.bo[bufnr].modified then
+            vim.api.nvim_buf_call(bufnr, function()
+              vim.cmd('silent! write')
+            end)
+          end
+        else
+          failed = failed + 1
+          vim.notify(string.format('[biscuit] %s: formatting client disconnected', fname), vim.log.levels.WARN)
         end
       else
         formatted = formatted + 1
